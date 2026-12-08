@@ -1,0 +1,34 @@
+# Виртуальное окружение Python
+venv/
+.venv/
+env/
+
+# Кэш Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Секреты и переменные окружения
+.env
+.env.local
+.env.*.local
+
+# Загруженные файлы клиентов, этикетки, фото и архивы
+uploads/
+
+# Временные файлы, логи и локальные БД
+*.log
+*.txt.bak
+app/err.txt
+err.txt
+*.db
+*.sqlite3
+
+# Настройки редакторов (VS Code, PyCharm)
+.vscode/
+.idea/
+
+# Системные файлы Windows и macOS
+Thumbs.db
+Desktop.ini
+.DS_Store

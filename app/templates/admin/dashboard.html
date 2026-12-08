@@ -1,0 +1,287 @@
+<!-- D:\mosfbo\app\templates\admin\dashboard.html -->
+
+<!DOCTYPE html>
+<html lang="{{ current_lang }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ gt('title') }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f8f9fa; font-family: system-ui, -apple-system, sans-serif; }
+        .navbar { background-color: #212529; }
+        .card { border: none; box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075); }
+        .table img { width: 45px; height: 45px; object-fit: cover; border-radius: 4px; border: 1px solid #dee2e6; }
+        .badge-status { font-size: 0.85rem; padding: 0.5em 0.75em; }
+        .nav-pills .nav-link { font-weight: 600; color: #495057; }
+        .nav-pills .nav-link.active { background-color: #212529; color: #fff; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark px-4 mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <span class="navbar-brand mb-0 h1">
+            <i class="fa-solid fa-boxes-packing text-warning"></i> MOSFBO
+        </span>
+        <span class="text-light small ms-2">{{ gt('subtitle') }}</span>
+    </div>
+    <!-- Переключатель языка админки -->
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="/admin/?lang=ru" class="btn {% if current_lang == 'ru' %}btn-light{% else %}btn-outline-light{% endif %}">🇷🇺 RU</a>
+        <a href="/admin/?lang=zh" class="btn {% if current_lang == 'zh' %}btn-light{% else %}btn-outline-light{% endif %}">🇨🇳 中文</a>
+        <a href="/admin/?lang=en" class="btn {% if current_lang == 'en' %}btn-light{% else %}btn-outline-light{% endif %}">🇬🇧 EN</a>
+    </div>
+</nav>
+
+<div class="container-fluid px-4">
+    <div class="card p-3">
+        <!-- Переключатель групп: Активные / Завершённые -->
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <ul class="nav nav-pills" id="ordersTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="active-tab" data-bs-toggle="pill" data-bs-target="#active-pane" type="button" role="tab">
+                        {{ gt('active_shipments') }}
+                        <span class="badge bg-warning text-dark ms-1" id="active-count">{{ active_orders|length }}</span>
+                    </button>
+                </li>
+                <li class="nav-item ms-2" role="presentation">
+                    <button class="nav-link" id="completed-tab" data-bs-toggle="pill" data-bs-target="#completed-pane" type="button" role="tab">
+                        {{ gt('completed_archive') }}
+                        <span class="badge bg-secondary ms-1" id="completed-count">{{ completed_orders|length }}</span>
+                    </button>
+                </li>
+            </ul>
+            <small class="text-muted"><i class="fa-solid fa-rotate fa-spin me-1"></i> {{ gt('auto_refresh') }}</small>
+        </div>
+
+        <div class="tab-content" id="ordersTabContent">
+            <!-- ГРУППА 1: АКТИВНЫЕ ЗАКАЗЫ -->
+            <div class="tab-pane fade show active" id="active-pane" role="tabpanel">
+                <div class="table-responsive" id="active-table-container">
+                    {% if active_orders %}
+                    <table class="table table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>{{ gt('th_id') }}</th>
+                                <th>{{ gt('th_client') }}</th>
+                                <th>{{ gt('th_status') }}</th>
+                                <th>{{ gt('th_warehouse_slot') }}</th>
+                                <th>{{ gt('th_parcels_pdf') }}</th>
+                                <th>{{ gt('th_photos') }}</th>
+                                <th>{{ gt('th_docs') }}</th>
+                                <th>{{ gt('th_actions') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in active_orders %}
+                            <tr>
+                                <td class="fw-bold">#{{ order.id }}</td>
+                                <td>
+                                    <strong>{{ order.client.company_name if order.client else '—' }}</strong><br>
+                                    <small class="text-muted">@{{ order.client.username if order.client else order.client_id }}</small>
+                                </td>
+                                <td>
+                                    {% if order.status == 'WAIT_ADMIN_CHECK' %}
+                                        <span class="badge bg-warning text-dark badge-status">{{ gt('status_wait_admin') }}</span>
+                                    {% elif order.status == 'READY_FOR_PACKING' %}
+                                        <span class="badge bg-info text-dark badge-status">{{ gt('status_packing') }}</span>
+                                    {% elif order.status == 'WAIT_PACKING_APPROVAL' %}
+                                        <span class="badge bg-primary badge-status">{{ gt('status_wait_pack_photo') }}</span>
+                                    {% elif order.status == 'DISPATCHED' %}
+                                        <span class="badge bg-secondary badge-status">{{ gt('status_dispatched') }}</span>
+                                    {% elif order.status == 'IN_TRANSIT' %}
+                                        <span class="badge bg-dark badge-status">{{ gt('status_transit') }}</span>
+                                    {% elif order.status == 'WAIT_DELIVERY_APPROVAL' %}
+                                        <span class="badge bg-warning text-dark badge-status">{{ gt('status_wait_deliv_photo') }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary badge-status">{{ order.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div>{{ order.warehouse or '—' }}</div>
+                                    <small class="text-muted">{{ order.timeslot or '—' }}</small>
+                                </td>
+                                <td>
+                                    {% if order.parcels %}
+                                        <small class="text-muted">{{ gt('total_boxes') }}: <b>{{ order.parcels|length }}</b></small><br>
+                                        {% for pdf in order.pdf_files %}
+                                            <a href="/uploads/{{ pdf.file_path.replace('\\', '/').split('uploads/')[-1] }}" target="_blank" class="btn btn-sm btn-light border mt-1">
+                                                <i class="fa-solid fa-file-pdf text-danger"></i> PDF ({{ pdf.supply_id }})
+                                            </a>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">{{ gt('no_data') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if order.media %}
+                                        <div class="d-flex gap-1 flex-wrap">
+                                            {% for m in order.media %}
+                                                {% set clean_url = '/uploads/' + m.file_path.replace('\\', '/').split('uploads/')[-1] %}
+                                                <a href="{{ clean_url }}" target="_blank" title="{{ m.media_type }}">
+                                                    <img src="{{ clean_url }}" alt="photo">
+                                                </a>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">{{ gt('no_photos') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if order.excel_path %}
+                                        {% set excel_list = order.excel_path.split('|') %}
+                                        {% for exc_p in excel_list %}
+                                            {% set excel_url = '/uploads/' + exc_p.replace('\\', '/').split('uploads/')[-1] %}
+                                            <a href="{{ excel_url }}" target="_blank" class="btn btn-sm btn-outline-success mb-1">
+                                                <i class="fa-solid fa-file-excel"></i> Excel {{ loop.index if excel_list|length > 1 else '' }}
+                                            </a>
+                                        {% endfor %}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group-vertical btn-group-sm gap-1">
+                                        {% if order.status == 'WAIT_ADMIN_CHECK' %}
+                                            <a href="/admin/order/{{ order.id }}/approve_new" class="btn btn-success">{{ gt('btn_approve') }}</a>
+                                            <a href="/admin/order/{{ order.id }}/reject" class="btn btn-outline-danger">{{ gt('btn_reject') }}</a>
+                                        {% elif order.status == 'WAIT_PACKING_APPROVAL' %}
+                                            <a href="/admin/order/{{ order.id }}/approve_pack" class="btn btn-success">{{ gt('btn_approve_pack') }}</a>
+                                            <a href="/admin/order/{{ order.id }}/reject_pack" class="btn btn-outline-danger">{{ gt('btn_reject_pack') }}</a>
+                                        {% elif order.status == 'WAIT_DELIVERY_APPROVAL' %}
+                                            <a href="/admin/order/{{ order.id }}/approve_deliv" class="btn btn-success">{{ gt('btn_finish_order') }}</a>
+                                            <a href="/admin/order/{{ order.id }}/reject_deliv" class="btn btn-outline-danger">{{ gt('btn_reject_deliv') }}</a>
+                                        {% else %}
+                                            <span class="text-muted small">{{ gt('in_progress') }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-check-circle fa-2x mb-2 text-success"></i>
+                            <p class="mb-0">{{ gt('no_active') }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- ГРУППА 2: ЗАВЕРШЁННЫЕ ЗАКАЗЫ -->
+            <div class="tab-pane fade" id="completed-pane" role="tabpanel">
+                <div class="table-responsive" id="completed-table-container">
+                    {% if completed_orders %}
+                    <table class="table table-hover align-middle">
+                        <thead class="table-secondary">
+                            <tr>
+                                <th>{{ gt('th_id') }}</th>
+                                <th>{{ gt('th_client') }}</th>
+                                <th>{{ gt('th_status') }}</th>
+                                <th>{{ gt('th_warehouse_slot') }}</th>
+                                <th>{{ gt('th_parcels_pdf') }}</th>
+                                <th>{{ gt('th_photos') }}</th>
+                                <th>{{ gt('th_docs') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in completed_orders %}
+                            <tr>
+                                <td class="fw-bold">#{{ order.id }}</td>
+                                <td>
+                                    <strong>{{ order.client.company_name if order.client else '—' }}</strong><br>
+                                    <small class="text-muted">@{{ order.client.username if order.client else order.client_id }}</small>
+                                </td>
+                                <td>
+                                    {% if order.status == 'DELIVERED' %}
+                                        <span class="badge bg-success badge-status">{{ gt('status_delivered') }}</span>
+                                    {% else %}
+                                        <span class="badge bg-danger badge-status">{{ gt('status_rejected') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div>{{ order.warehouse or '—' }}</div>
+                                    <small class="text-muted">{{ order.timeslot or '—' }}</small>
+                                </td>
+                                <td>
+                                    {% if order.parcels %}
+                                        <small class="text-muted">{{ gt('total_boxes') }}: <b>{{ order.parcels|length }}</b></small><br>
+                                        {% for pdf in order.pdf_files %}
+                                            <a href="/uploads/{{ pdf.file_path.replace('\\', '/').split('uploads/')[-1] }}" target="_blank" class="btn btn-sm btn-light border mt-1">
+                                                <i class="fa-solid fa-file-pdf text-danger"></i> PDF ({{ pdf.supply_id }})
+                                            </a>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">{{ gt('no_data') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if order.media %}
+                                        <div class="d-flex gap-1 flex-wrap">
+                                            {% for m in order.media %}
+                                                {% set clean_url = '/uploads/' + m.file_path.replace('\\', '/').split('uploads/')[-1] %}
+                                                <a href="{{ clean_url }}" target="_blank" title="{{ m.media_type }}">
+                                                    <img src="{{ clean_url }}" alt="photo">
+                                                </a>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">{{ gt('no_photos') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if order.excel_path %}
+                                        {% set excel_list = order.excel_path.split('|') %}
+                                        {% for exc_p in excel_list %}
+                                            {% set excel_url = '/uploads/' + exc_p.replace('\\', '/').split('uploads/')[-1] %}
+                                            <a href="{{ excel_url }}" target="_blank" class="btn btn-sm btn-outline-success mb-1">
+                                                <i class="fa-solid fa-file-excel"></i> Excel {{ loop.index if excel_list|length > 1 else '' }}
+                                            </a>
+                                        {% endfor %}
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <p class="mb-0">{{ gt('no_completed') }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Фоновое обновление с сохранением выбранного языка и текущей вкладки
+    setInterval(async () => {
+        try {
+            let response = await fetch(window.location.href);
+            let html = await response.text();
+            let parser = new DOMParser();
+            let doc = parser.parseFromString(html, 'text/html');
+
+            document.getElementById('active-table-container').innerHTML =
+                doc.getElementById('active-table-container').innerHTML;
+            document.getElementById('completed-table-container').innerHTML =
+                doc.getElementById('completed-table-container').innerHTML;
+            document.getElementById('active-count').innerHTML =
+                doc.getElementById('active-count').innerHTML;
+            document.getElementById('completed-count').innerHTML =
+                doc.getElementById('completed-count').innerHTML;
+        } catch (error) {
+            console.log('Ошибка фонового обновления:', error);
+        }
+    }, 5000);
+</script>
+
+</body>
+</html>
